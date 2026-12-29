@@ -342,6 +342,8 @@ class MessageQueueProcessor(object):
             from books_library import BooksLibrary
             books_lib = BooksLibrary()
             books_lib.update_current_book(user_id, chat_id, book_id)
+            if sending_mode == 'by_newline':
+                books_lib.update_book_mode(user_id, book_id, 'poem')
             books_lib.update_book_pos(user_id, book_id, 0)
             
             # Отправляем сообщение о завершении сохранения

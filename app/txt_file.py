@@ -15,22 +15,8 @@ class BookChunkManager(object):
         self.chunk_size = config.piece_size
 
     def create_chunks(self, book_id, text, sent_mode):
-        # Разбиваем текст на предложения
-        sentences = TextSeparator(text, mode=sent_mode).get_sentences()
-        print(f"📝 Получено {len(sentences)} предложений")
-        
-        # Группируем предложения в чанки по 5 предложений
-        sentences_per_chunk = 5
-        chunks_to_save = []
-        
-        for i in range(0, len(sentences), sentences_per_chunk):
-            # Берем следующие 5 предложений (или меньше, если это конец)
-            chunk_sentences = sentences[i:i + sentences_per_chunk]
-            current_chunk = ' '.join(chunk_sentences)
-            
-            if current_chunk.strip():
-                chunks_to_save.append(current_chunk)
-        
+        chunks_to_save = TextSeparator.split_chunks(text, sent_mode)
+
         # БАТЧИНГ: Сохраняем все чанки одним запросом
         if chunks_to_save:
             try:
