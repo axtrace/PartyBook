@@ -2,6 +2,7 @@ import os
 import config
 from books_library import BooksLibrary
 from txt_file import BookChunkManager
+from text_separator import TextSeparator
 
 
 class BookReader():
@@ -31,6 +32,9 @@ class BookReader():
                 if pos >= total_chunks:
                     return config.end_book_string
                 return None
+
+            if mode != 'poem':
+                text_piece = TextSeparator.format_prose(text_piece)
 
             # Если чанк найден, обновляем позицию в книге
             self.books_lib.update_book_pos(user_id, book_id, new_pos)

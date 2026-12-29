@@ -9,6 +9,33 @@ class TextSeparator(object):
     Else the bot make sentences just only by newline symbols
     """
 
+    SENTENCE_END = r'(?<=[.!?])\s+(?=[А-ЯA-Z])'
+
+    @staticmethod
+    def format_prose(text):
+        text = ' '.join(text.split())
+        if text and not text.endswith(('.', '!', '?')):
+            text += '.'
+        return text
+
+    @classmethod
+    def split_chunks(cls, text, mode, size=5):
+        """Keep the source between boundaries so /poem_mode can change after upload."""
+        text = text.strip().replace('\r\n', '\n').replace('\r', '\n')
+        boundary = r'\n+'
+        if mode == 'by_sense':
+            boundary += '|' + cls.SENTENCE_END
+
+        chunks = []
+        start = 0
+        for count, match in enumerate(re.finditer(boundary, text), 1):
+            if count % size == 0:
+                chunks.append(text[start:match.start()])
+                start = match.end()
+        if start < len(text):
+            chunks.append(text[start:])
+        return chunks
+
     def __init__(self, in_text='', mode=''):
         """Constructor"""
         try:
@@ -58,20 +85,12 @@ class TextSeparator(object):
         Простая токенизация предложений без NLTK
         Разбивает текст по точкам, восклицательным и вопросительным знакам
         """
-        # Паттерн для разделения предложений - более точный
-        # Ищем точки, восклицательные и вопросительные знаки, за которыми следует пробел и заглавная буква
-        sentence_endings = r'(?<=[.!?])\s+(?=[А-ЯA-Z])'
-        
-        # Разбиваем текст по концам предложений
-        sentences = re.split(sentence_endings, text)
-        
+        sentences = re.split(self.SENTENCE_END, text)
+
         # Очищаем и фильтруем предложения
         cleaned_sentences = []
         for sentence in sentences:
-            sentence = sentence.strip()
-            # Добавляем точку в конец, если её нет
-            if sentence and not sentence.endswith(('.', '!', '?')):
-                sentence += '.'
+            sentence = self.format_prose(sentence)
             if sentence and len(sentence) > 5:  # Игнорируем очень короткие фрагменты
                 cleaned_sentences.append(sentence)
         

@@ -1,6 +1,6 @@
 import os
 import warnings
-from bs4 import BeautifulSoup as bs, XMLParsedAsHTMLWarning
+from bs4 import BeautifulSoup as bs, CData, NavigableString, XMLParsedAsHTMLWarning
 import ebooklib
 from ebooklib import epub
 
@@ -55,6 +55,42 @@ class EpubReader():
             return 0
         return self.spine_ids.index(item)
 
+    @staticmethod
+    def _extract_text(root):
+        """Keep verse lines without breaking words at inline markup."""
+        blocks = {'p', 'div', 'section', 'blockquote', 'li', 'h1', 'h2', 'h3',
+                  'h4', 'h5', 'h6', 'tr'}
+        lines = []
+        parts = []
+
+        def finish_line(force=False):
+            line = ' '.join(''.join(parts).split())
+            if line or force:
+                lines.append(line)
+            parts.clear()
+
+        def visit(node):
+            if type(node) in (NavigableString, CData):
+                parts.append(node)
+            elif node.name == 'br':
+                finish_line(force=True)
+            elif node.name == 'pre':
+                finish_line()
+                for br in node.find_all('br'):
+                    br.replace_with('\n')
+                lines.extend(line.rstrip() for line in node.get_text().splitlines())
+            elif node.name:
+                if node.name in blocks:
+                    finish_line()
+                for child in node.children:
+                    visit(child)
+                if node.name in blocks:
+                    finish_line()
+
+        visit(root)
+        finish_line()
+        return '\n'.join(lines).strip()
+
     def get_next_item_text(self):
         # return text of next item with type ITEM_DOCUMENT
         max_attempts = 100  # Ограничиваем количество попыток для предотвращения бесконечного цикла
@@ -82,15 +118,8 @@ class EpubReader():
                 
                 soup = bs(content, "xml")
                 
-                # Пытаемся получить текст из body, если его нет - из всего документа
-                if soup.body:
-                    text = soup.body.get_text()
-                else:
-                    text = soup.get_text()
-                
-                # Очищаем текст от лишних пробелов
-                text = ' '.join(text.split())
-                
+                text = self._extract_text(soup.body or soup)
+
                 if text.strip():
                     print(f"📄 Извлечен текст длиной {len(text)} символов из {item_id}")
                     print(f"📄 Превью текста: {text[:100]}...")
